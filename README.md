@@ -47,6 +47,22 @@ Readiness predicts what one job costs. Erosion decides what the codebase costs i
 - **Autonomy level** (in every scan): A0 human reviews every PR, A1 auto-merge routine changes, A2 auto-merge bounded features, A3 human approves the spec only. Gated by CODEOWNERS, dependency bots, architecture tests, ratchets, mutation testing, contract tests, flags/rollout and runtime signals.
 - **Erosion check** (per change): deleted or skipped tests, removed assertions, duplicated blocks, suppressions, TODOs, files growing past 800 lines, new dependencies, behavior changed without tests. `--strict` exits 1 on ERODES, so it can serve as a CI or review gate.
 
+## Evidence
+What research says about the checks (as of December 2026). All sources are arXiv preprints. **Most checks have no study behind them yet**; they are best practice, not evidence.
+
+| Check | Evidence | Source |
+|---|---|---|
+| `nav.large_files` (no giant source files) | **Supported.** Better code health goes with 3.5–6.1% fewer tokens per point (465 agent PRs, 3 LLMs); the effect runs through file size. | [Gullstrand Heander et al. 2026](https://arxiv.org/abs/2610.21914) |
+| `ctx.guide_size`, `ctx.stale_refs` (lean, correct guide) | **Supported, indirectly.** Context files raised inference cost by over 20% without raising success; repo overviews did not help, but instructions were followed. | [Gloaguen et al. 2026](https://arxiv.org/abs/2602.11988) |
+| `ctx.guide_present` (a guide exists) | **Mixed.** AGENTS.md cut median runtime by 28.6% and output tokens by 16.6% at equal task completion (10 repos, 124 PRs), but Gloaguen et al. found no success gain and higher cost. | [Lulla et al. 2026](https://arxiv.org/abs/2601.20404) |
+| Navigability overall | **Supported.** Without familiar repository structure, agents perform worse and cost more, mostly from exploration and localization. | [Chen et al. 2026](https://arxiv.org/abs/2609.27891) |
+| `auto.arch` (architecture rules as tests) | **Supported.** Architectural constraints are what agents fail most (dependency control 4.3% success); 13.3% of edits pass functional tests but break structure. | [Zhu et al. 2026](https://arxiv.org/abs/2603.27745) |
+| Erosion check (`erosion.py`) | **Supported.** Merge success does not reliably reflect post-merge quality; issue counts scale with PR size (1,210 agent PRs). | [Cynthia et al. 2026](https://arxiv.org/abs/2601.20109) |
+| `ctx.guide_fresh` | No study. Plausible because instructions are followed (Gloaguen et al.), so stale ones mislead. | – |
+| All others: test command, wrapper, lockfile, single test, typecheck, lint, format, hooks, CI, env template, services, CODEOWNERS, dependency bots, ratchets, mutation, contract tests, flags, runtime signals | No study found that measures their effect on agent cost or success. | – |
+
+Across studies, **size** is the most consistent driver of agent cost and quality, for files as well as for pull requests.
+
 ## Inspired by
 This tool builds on public work by others. Ideas and methods are reused; texts, check descriptions and layouts are written independently.
 
