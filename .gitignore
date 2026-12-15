@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+# generated reports
+fit-for-agents.md
+fit-for-agents.html
