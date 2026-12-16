@@ -27,6 +27,52 @@ Skill: link `skills/fit-for-agents` into `~/.claude/skills/` and run `/fit-for-a
 
 Stacks: TypeScript/Node, Java/Kotlin (Maven/Gradle), Python. Stdlib-only Python 3.10+, no network.
 
+## Checks
+Readiness checks (`scan.py`). A check that does not apply to the detected stacks is skipped.
+
+| Check | Level | Passes when | Warn / fail |
+|---|---|---|---|
+| **Feedback loop** | | | |
+| `loop.test_cmd` | L1 | One test entry point: `npm test` script, `src/test` (JVM), pytest/unittest configured | fail if missing for a stack |
+| `loop.wrapper` | L1 | `gradlew`/`mvnw` committed (JVM only) | fail |
+| `loop.lockfile` | L1 | Lockfile committed (npm/pnpm/yarn/bun, uv/poetry/pdm, or pinned `==` requirements) | fail |
+| `loop.single_test` | L2 | Guide, README, CONTRIBUTING, docs or skills show how to run **one** test (`--tests`, `-Dtest=`, `pytest x::y`, `-k`, `-t` …) | fail |
+| `loop.typecheck` | L3 | TS with a `tsc --noEmit`/`vue-tsc`/`svelte-check` script and `strict`; mypy/pyright for Python. JVM: skipped (compiler) | warn: not strict; fail: plain JS or no type check |
+| `loop.lint` | L3 | eslint/biome/oxlint, ruff/flake8/pylint, detekt/ktlint/checkstyle/errorprone/PMD | fail |
+| `loop.format` | L3 | prettier/biome, ruff format/black, spotless/ktlint/ktfmt | fail |
+| `loop.hooks` | L3 | Claude Code hooks in `.claude/settings.json` | warn: git hooks only (husky, pre-commit, lefthook); fail: none |
+| `loop.ci` | L3 | CI config in repo (GitHub Actions, GitLab, Jenkins, TeamCity, Azure, CircleCI, Bitbucket) | fail |
+| **Context** | | | |
+| `ctx.guide_size` | L2 | CLAUDE.md/AGENTS.md incl. `@imports` ≤ 120 lines | warn ≤ 250; fail above |
+| `ctx.stale_refs` | L2 | Every path in backticks in the guide exists in the repo | fail, lists missing paths |
+| `ctx.guide_fresh` | L2 | Guide touched < 100 commits ago | warn < 400; fail above |
+| `ctx.guide_present` | – | A guide exists | warn only: no guide is fine if nothing undiscoverable needs saying |
+| `ctx.skills` | – | `.claude/skills`, `commands` or `agents` exist for topic rules | warn |
+| **Navigability** | | | |
+| `nav.artifacts` | L1 | No tracked build output (`node_modules/`, `dist/`, `build/`, `target/` …) and no text files > 500 KB | warn: huge text files; fail: build output |
+| `nav.readme` | L1 | README with at least 10 lines | fail |
+| `nav.large_files` | L2 | No source file > 800 lines | warn: 1–5 files; fail: more |
+| **Environment** | | | |
+| `env.template` | L2 | Code reads env vars and an `.env.example` (or similar) exists | fail; skipped if no env vars read |
+| `env.services` | L2 | Dependencies on Postgres, Redis, Kafka … come with docker-compose, devcontainer or Testcontainers | fail; skipped without such dependencies |
+| **Guardrails** | | | |
+| `guard.tests` | L1 | Test files ≥ 15% of source files | warn: some tests; fail: none |
+
+Autonomy checks (erosion guards, also in every scan). Each passes when the tool shows up in config, build files or CI. Checks marked *service* are skipped for libraries (no Dockerfile or web framework).
+
+| Check | Autonomy | Level | Looks for |
+|---|---|---|---|
+| `auto.codeowners` | A1 | L3 | `CODEOWNERS` |
+| `auto.dep_updates` | A1 | L3 | Dependabot or Renovate config |
+| `auto.arch` | A2 | L4 | ArchUnit, Konsist, dependency-cruiser, import-linter, eslint-plugin-boundaries, tach |
+| `auto.ratchet` | A2 | L4 | detekt/lint baselines, betterer, spotless `ratchetFrom` |
+| `auto.mutation` | A2 | L4 | PIT, Stryker, mutmut, cosmic-ray |
+| `auto.contract` | A2 | L4 | *service*: Pact, Spring Cloud Contract, schemathesis, OpenAPI diff |
+| `auto.flags` | A3 | L5 | *service*: Togglz, Unleash, LaunchDarkly, OpenFeature, Flagsmith, GrowthBook, Argo Rollouts, Flagger |
+| `auto.obs` | A3 | L5 | *service*: Micrometer, OpenTelemetry, Sentry, Datadog, Prometheus, New Relic |
+
+`loop.ci` and `guard.tests` also gate A1, `loop.hooks` gates A2. Every failing check comes with a fix in the report.
+
 ## Counting
 Each check is pass / warn / fail / skip with evidence. Reports show plain counts (passed of applicable); skipped checks are excluded (as in Larridin), warn counts ½ toward a level.
 There is deliberately **no cost score or grade**: comparing scans with real factory job cost showed no signal yet (Spearman +0.2, n = 4). A cost score comes back only once a before/after benchmark supports it.
