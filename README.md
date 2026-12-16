@@ -2,9 +2,9 @@
 
 # fit-for-agents
 
-Free, local assessment of how **cheap** a repository is for coding agents, plus a Claude Code skill that proposes and applies fixes.
+Free, local assessment of how well coding agents can work in a repository: how much they have to read, guess and retry, and how much you can hand over to them. Plus a Claude Code skill that proposes and applies fixes.
 
-Unlike compliance checklists (Factory: 60+ checks, Larridin: 84), this checks only what is expected to change agent cost (hypothesis, not yet measured):
+Unlike compliance checklists (Factory: 60+ checks, Larridin: 84), this checks only what changes how an agent works. The hypothesis is that the same things drive agent cost; that is not measured yet:
 
 | Category | Why it costs tokens |
 |---|---|
@@ -98,7 +98,7 @@ What research says about the checks (as of December 2026). All sources are arXiv
 
 | Check | Evidence | Source |
 |---|---|---|
-| `nav.large_files` (no giant source files) | **Supported.** Better code health goes with 3.5–6.1% fewer tokens per point (465 agent PRs, 3 LLMs); the effect runs through file size. | [Gullstrand Heander et al. 2026](https://arxiv.org/abs/2610.21914) |
+| `nav.large_files` (no giant source files) | **Supported, for code review.** In agentic code review, better code health goes with 3.5–6.1% fewer tokens per point (465 agent PRs, 3 LLMs); the effect runs through file size. | [Gullstrand Heander et al. 2026](https://arxiv.org/abs/2610.21914) |
 | `ctx.guide_size`, `ctx.stale_refs` (lean, correct guide) | **Supported, indirectly.** Context files raised inference cost by over 20% without raising success; repo overviews did not help, but instructions were followed. | [Gloaguen et al. 2026](https://arxiv.org/abs/2602.11988) |
 | `ctx.guide_present` (a guide exists) | **Mixed.** AGENTS.md cut median runtime by 28.6% and output tokens by 16.6% at equal task completion (10 repos, 124 PRs), but Gloaguen et al. found no success gain and higher cost. | [Lulla et al. 2026](https://arxiv.org/abs/2601.20404) |
 | Navigability overall | **Supported.** Without familiar repository structure, agents perform worse and cost more, mostly from exploration and localization. | [Chen et al. 2026](https://arxiv.org/abs/2609.27891) |

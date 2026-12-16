@@ -1,6 +1,6 @@
 ---
 name: fit-for-agents
-description: Assess how cheap and reliable a repository is for coding agents and propose (or apply) fixes ranked by expected cost impact. Use for /fit-for-agents [path] [--fix], "is this repo fit-for-agents", "why are agent jobs in this repo expensive", or to correlate readiness with factory job cost.
+description: Assess how well coding agents can work in a repository (how much they read, guess and retry, and how much can be handed over) and propose (or apply) fixes ranked by expected impact. Use for /fit-for-agents [path] [--fix], "is this repo fit-for-agents", "why are agent jobs in this repo expensive", or to correlate readiness with factory job cost.
 argument-hint: "[path] [--fix] | correlate"
 ---
 
