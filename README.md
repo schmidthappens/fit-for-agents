@@ -43,11 +43,12 @@ Readiness checks (`scan.py`). A check that does not apply to the detected stacks
 | `loop.hooks` | L3 | Claude Code hooks in `.claude/settings.json` | warn: git hooks only (husky, pre-commit, lefthook); fail: none |
 | `loop.ci` | L3 | CI config in repo (GitHub Actions, GitLab, Jenkins, TeamCity, Azure, CircleCI, Bitbucket) | fail |
 | **Context** | | | |
-| `ctx.guide_size` | L2 | CLAUDE.md/AGENTS.md incl. `@imports` ≤ 120 lines | warn ≤ 250; fail above |
+| `ctx.guide_size` | L2 | CLAUDE.md/AGENTS.md incl. `@imports` ≤ 120 lines (a symlinked guide counts once; nested guides are reported and warn above 120) | warn ≤ 250; fail above |
 | `ctx.stale_refs` | L2 | Every path in backticks in the guide exists in the repo | fail, lists missing paths |
 | `ctx.guide_fresh` | L2 | Guide touched < 100 commits ago | warn < 400; fail above |
 | `ctx.guide_present` | – | A guide exists | warn only: no guide is fine if nothing undiscoverable needs saying |
-| `ctx.skills` | – | `.claude/skills`, `commands` or `agents` exist for topic rules | warn |
+| `ctx.guide_sync` | – | AGENTS.md and CLAUDE.md are one source: symlink, `@import` or identical text | warn if both exist and differ |
+| `ctx.skills` | – | Topic rules have somewhere to go: `.claude/skills`, `commands`, `agents`, nested AGENTS.md/CLAUDE.md, or docs the guide points to | warn |
 | **Navigability** | | | |
 | `nav.artifacts` | L1 | No tracked build output (`node_modules/`, `dist/`, `build/`, `target/` …) and no text files > 500 KB | warn: huge text files; fail: build output |
 | `nav.readme` | L1 | README with at least 10 lines | fail |
@@ -114,7 +115,7 @@ This tool builds on public work by others. Ideas and methods are reused; texts, 
 
 - **Factory**, [Agent Readiness](https://factory.com/news/agent-readiness) ([docs](https://docs.factory.com/agent-readiness/overview)): five cumulative maturity levels, the 80% gate per level, the level names *Functional* and *Autonomous*, and the "agent capability per level" idea.
 - **Larridin**, [Agent readiness](https://larridin.com/developer-intelligence/agent-readiness/) and [readiness checklist](https://larridin.com/developer-intelligence/readiness-checklist/): binary checks with evidence, skipping checks that don't apply, a fix per failing check, and the level name *Agent-ready* for L3.
-- **Matt Pocock**, [Never run claude /init](https://www.aihero.dev/never-run-claude-init): the lean-guide principle behind the context checks.
+- **Matt Pocock**, [Never run claude /init](https://www.aihero.dev/never-run-claude-init) and [A Complete Guide To AGENTS.md](https://www.aihero.dev/a-complete-guide-to-agents-md): the lean-guide and progressive-disclosure principles behind the context checks.
 
 Own additions: deterministic scan without an LLM, context-hygiene checks (guide size, stale references, freshness), erosion and autonomy guards, the cost correlation against real factory jobs, and no score without evidence.
 Not affiliated with Factory or Larridin. Their product names and marks belong to them.
