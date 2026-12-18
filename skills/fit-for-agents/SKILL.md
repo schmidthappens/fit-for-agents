@@ -10,14 +10,15 @@ Goal: lower agent cost per task. Every finding must answer "how does this make t
 
 ## Principles
 - **Tools over prose.** A failing linter, type check or hook beats a sentence in CLAUDE.md. Prefer the fix that makes a mistake fail fast in a tool.
-- **The guide is a cost, not a feature.** CLAUDE.md/AGENTS.md loads in every session. It holds only facts that are both *undiscoverable* (not in package.json, build files, code, README) and *globally relevant* (true for most tasks). Topic rules go to `.claude/skills/<topic>/SKILL.md`. Never generate an architecture overview or command list the agent can read from config.
-- **Stale is worse than missing.** A wrong path or command in the guide sends the agent down a dead end.
+- **The guide is a cost, not a feature.** CLAUDE.md/AGENTS.md loads in every session. It holds only facts that are both *undiscoverable* (not in package.json, build files, code, README) and *globally relevant* (true for most tasks). Topic rules go behind a pointer in the guide: a doc (`docs/<topic>.md`), a nested `AGENTS.md` for one package, or `.claude/skills/<topic>/SKILL.md`. Never generate an architecture overview or command list the agent can read from config.
+- **Stale is worse than missing.** A wrong path or command in the guide sends the agent down a dead end. Describe capabilities and domain concepts, not file maps: paths rot first.
+- **One guide.** `CLAUDE.md` is a symlink to `AGENTS.md` (or imports it), so every tool reads the same text.
 - **Feedback loops dominate cost.** One test, one type check, one lint run, each fast and documented, saves more tokens than any doc.
 
 ## Assess (`/fit-for-agents [path]`)
 1. Run `python3 ${CLAUDE_SKILL_DIR}/scripts/scan.py <path> --json`. It is deterministic; don't re-derive its results.
 2. Judgment pass, on the repo itself (read, don't guess):
-   - **Guide audit.** For each line of CLAUDE.md/AGENTS.md (and @imports), classify it: `keep` (undiscoverable + global), `move` (true but topic-specific → which skill), `delete` (discoverable from files, name the file), `wrong` (contradicts the repo, give evidence).
+   - **Guide audit.** For each line of CLAUDE.md/AGENTS.md (and @imports), classify it: `keep` (undiscoverable + global), `move` (true but topic-specific → which doc, nested guide or skill), `delete` (discoverable from files, name the file), `structure` (file or directory map that will rot → delete or replace by a capability hint), `wrong` (contradicts the repo, give evidence), `conflict` (contradicts another line → ask the user which one stays), `no-op` (vague or already default behavior, e.g. "write clean code" → delete).
    - **Commands really work.** Run the documented test/typecheck/lint commands once, each with a timeout (5 min). Record wall time and whether they pass on a clean checkout. Run one single test. A slow (>60 s) or broken loop is a top finding. Skip if it needs secrets or network services that aren't up, and say so.
    - **Scanner corrections.** Where the scanner is wrong (vendored code, generated files, intentional `dist/`), override it and say why.
    - **Missing undiscoverables.** Things an agent would have to ask about: required env vars, services, OS quirks, forbidden actions (e.g. never touch generated code in X).
@@ -29,7 +30,7 @@ Goal: lower agent cost per task. Every finding must answer "how does this make t
 Only after the user picks which fixes to apply (AskUserQuestion, multiSelect, top fixes by impact, S effort pre-listed first).
 1. Branch `chore/fit-for-agents` from the default branch (or a worktree if the main checkout is dirty).
 2. Apply the chosen fixes with the smallest change that works. Typical ones:
-   - Guide: apply the audit (delete/move/fix lines; create the target skills). The result is usually shorter.
+   - Guide: apply the audit (delete/move/fix lines; create the target docs or skills and link them from the guide with a plain pointer). The result is usually shorter.
    - Scripts: add `typecheck`/`lint`/`format` entries; document single-test syntax in the guide (one line per stack).
    - Hooks: `.claude/settings.json` PostToolUse hook running the formatter (and the fast linter) on edited files.
    - `.env.example` from the variables the code reads; `.gitignore` for tracked build output (`git rm --cached`).

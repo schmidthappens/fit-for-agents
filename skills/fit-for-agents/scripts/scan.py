@@ -114,21 +114,35 @@ def guide_files(repo: Repo) -> list[str]:
 
 
 def guide_text(repo: Repo) -> tuple[str, int]:
-    """Text of root guides plus their @imports; total line count."""
-    text, seen = "", set()
+    """Text of root guides plus their @imports; total line count.
+
+    A guide that is a symlink to (or a copy of) one already loaded counts once:
+    the agent reads one of them, not both.
+    """
+    text, seen, contents = "", set(), set()
     queue = list(guide_files(repo))
     while queue:
         f = queue.pop()
-        if f in seen:
+        key = (repo.root / f).resolve()
+        if key in seen:
             continue
-        seen.add(f)
+        seen.add(key)
         t = repo.read(f)
+        if t in contents:
+            continue
+        contents.add(t)
         text += t + "\n"
         for imp in re.findall(r"(?m)(?:^|\s)@([\w./-]+\.md)\b", t):
             rel = os.path.normpath(os.path.join(os.path.dirname(f), imp))
             if rel in repo.files:
                 queue.append(rel)
     return text, text.count("\n")
+
+
+def nested_guides(repo: Repo) -> list[str]:
+    """AGENTS.md / CLAUDE.md below the root: loaded only when the agent works in that directory."""
+    return [f for f in repo.files if "/" in f and Path(f).name in ("AGENTS.md", "CLAUDE.md")
+            and not f.startswith(".claude/") and not any(a in f for a in ARTIFACT_DIRS)]
 
 
 # ---------------------------------------------------------------- checks
@@ -270,6 +284,12 @@ def c_guide_size(r: Repo, c: Check):
     _, n = guide_text(r)
     c.evidence = f"{n} lines loaded every session (incl. @imports)"
     c.status = "pass" if n <= GUIDE_OK_LINES else "warn" if n <= GUIDE_MAX_LINES else "fail"
+    nested = {f: r.read(f).count("\n") for f in nested_guides(r)}
+    if nested:
+        big = max(nested, key=nested.get)
+        c.evidence += f"; {len(nested)} nested guides, largest {nested[big]} lines ({big})"
+        if nested[big] > GUIDE_OK_LINES and c.status == "pass":
+            c.status = "warn"
 
 
 PATH_TOKEN = re.compile(r"`([\w@.\-]+(?:/[\w@.\-]+)+/?|[\w\-]+\.(?:md|json|ya?ml|toml|ts|tsx|js|py|kt|java|gradle|kts|sh))`")
@@ -277,6 +297,7 @@ PATH_TOKEN = re.compile(r"`([\w@.\-]+(?:/[\w@.\-]+)+/?|[\w\-]+\.(?:md|json|ya?ml
 
 def c_stale_refs(r: Repo, c: Check):
     text, _ = guide_text(r)
+    text += "\n".join(r.read(f) for f in nested_guides(r))
     if not text.strip():
         return
     dirs = {str(Path(f).parent) for f in r.files} | {str(p) for f in r.files for p in Path(f).parents}
@@ -391,9 +412,42 @@ def c_tests(r: Repo, c: Check):
     c.status = "pass" if ratio >= 0.15 else "warn" if tests else "fail"
 
 
+DOC_REF = re.compile(r"`([\w@.\-/]+\.md)`|\]\(([\w@.\-/]+\.md)(?:#[^)]*)?\)")
+
+
 def c_skills(r: Repo, c: Check):
+    """Topic rules need somewhere to go besides the always-loaded guide: skills, nested guides or docs it points to."""
+    found = []
     s = r.has(".claude/skills/*/SKILL.md", ".claude/commands/*.md", ".claude/agents/*.md")
-    c.status, c.evidence = ("pass", f"{len(s)} on-demand skills/commands") if s else ("warn", "no .claude/skills: topic rules have nowhere to go but CLAUDE.md")
+    if s:
+        found.append(f"{len(s)} skills/commands")
+    nested = nested_guides(r)
+    if nested:
+        found.append(f"{len(nested)} nested guides")
+    guides = set(guide_files(r)) | set(nested)
+    text, _ = guide_text(r)
+    docs = sorted({a or b for a, b in DOC_REF.findall(text)
+                   if (a or b) in r.files and (a or b) not in guides and not Path(a or b).name.upper().startswith("README")})
+    if docs:
+        found.append(f"{len(docs)} docs the guide points to")
+    c.status, c.evidence = ("pass", ", ".join(found)) if found else \
+        ("warn", "no skills, nested guides or linked docs: topic rules have nowhere to go but the guide")
+
+
+def c_guide_sync(r: Repo, c: Check):
+    """CLAUDE.md and AGENTS.md must be one source of truth: symlink, @import or identical text."""
+    a, b = "AGENTS.md", "CLAUDE.md"
+    if not (a in r.files and b in r.files):
+        return
+    pa, pb = r.root / a, r.root / b
+    if pa.is_symlink() or pb.is_symlink() or pa.resolve() == pb.resolve():
+        c.status, c.evidence = "pass", "one is a symlink to the other"
+    elif r.read(a) == r.read(b):
+        c.status, c.evidence = "pass", "identical content (a symlink avoids drift)"
+    elif re.search(r"(?m)(?:^|\s)@AGENTS\.md\b", r.read(b)) or re.search(r"(?m)(?:^|\s)@CLAUDE\.md\b", r.read(a)):
+        c.status, c.evidence = "pass", "one imports the other"
+    else:
+        c.status, c.evidence = "warn", "AGENTS.md and CLAUDE.md differ: tools read different instructions"
 
 
 CHECKS = [
@@ -417,15 +471,17 @@ CHECKS = [
     ("loop.ci", "Feedback loop", "CI config in repo", 2, c_ci,
      "Put CI config in the repo so the agent can read what 'green' means."),
     ("ctx.guide_size", "Context", "Agent guide is lean", 4, c_guide_size,
-     f"Cut CLAUDE.md/AGENTS.md to <{GUIDE_OK_LINES} lines: keep only undiscoverable, globally relevant facts; move topic rules to skills."),
+     f"Cut CLAUDE.md/AGENTS.md to <{GUIDE_OK_LINES} lines: keep only undiscoverable, globally relevant facts; move topic rules to docs, nested guides or skills."),
     ("ctx.stale_refs", "Context", "Guide references exist", 4, c_stale_refs,
      "Remove or fix paths in the guide that no longer exist. Stale references actively mislead."),
     ("ctx.guide_fresh", "Context", "Guide kept current", 2, c_guide_fresh,
      "Review the guide against recent changes, or shrink it so less can rot."),
     ("ctx.guide_present", "Context", "Agent guide exists", 1, c_guide_present,
      "Only if needed: add a short CLAUDE.md with facts the agent cannot discover (env quirks, forbidden actions)."),
-    ("ctx.skills", "Context", "On-demand skills for topic rules", 1, c_skills,
-     "Move area-specific conventions (UI state, migrations, releases) into .claude/skills/*."),
+    ("ctx.guide_sync", "Context", "AGENTS.md and CLAUDE.md are one source", 1, c_guide_sync,
+     "Make CLAUDE.md a symlink to AGENTS.md (or @import it) so every tool reads the same instructions."),
+    ("ctx.skills", "Context", "Progressive disclosure for topic rules", 1, c_skills,
+     "Move area-specific conventions (UI state, migrations, releases) into docs/<topic>.md, a nested AGENTS.md or .claude/skills/*, and point to them from the guide."),
     ("nav.large_files", "Navigability", "No giant source files", 3, c_large_files,
      f"Split files > {LARGE_FILE_LINES} lines; every read of them costs thousands of tokens."),
     ("nav.artifacts", "Navigability", "No build output or huge data files in git", 3, c_artifacts,
